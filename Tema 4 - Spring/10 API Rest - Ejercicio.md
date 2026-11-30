@@ -1,152 +1,28 @@
+# Introducción a las API REST con Spring Boot
 
-# Ejercicio 1 - API Básico
+Imagina que una familia quiere consultar desde el móvil cuánto dinero de la paga le queda a cada hijo. La pantalla puede mostrar «Lucía · 20 €», pero antes necesita pedirle ese dato al servidor. ¿Cómo le indica qué tarjeta quiere consultar? ¿Qué recibe si la tarjeta no existe?
 
-Proyecto Spring Boot con **solo Spring Web**, sin seguridad ni BBDD todavía.
+En **Family Cash Card** vas a construir el servidor que responde a esas preguntas. Una **Cash Card** representa una tarjeta virtual con el dinero de bolsillo de un hijo o hija, como un monedero digital. Para esta práctica basta con guardar su identificador, su saldo y el nombre del titular. Los datos son ficticios y estarán en memoria. Solo vas a hacer consultas.
 
-### Contexto del proyecto de ejemplo
+## 1. De la pregunta a la petición HTTP
 
-Vamos a trabajar con un mini-proyecto:
+Una **API** permite que dos programas se comuniquen. En este ejemplo, el cliente (la app del móvil, el navegador o `curl`) envía una petición HTTP y tu aplicación Spring Boot devuelve una respuesta.
 
-> **Family Cash Card**: API REST para gestionar “tarjetas” de dinero de bolsillo de los hijos.
+En una **API REST**, organizamos las operaciones en torno a **recursos**. Una tarjeta es un recurso y `/cashcards` identifica la colección de tarjetas. Un **endpoint** se identifica por el método HTTP y la ruta que recibe la petición. Vamos a usar `GET` para leer datos.
 
-Recurso principal: `CashCard` con estos campos:
+| Qué quiere saber el cliente | Petición HTTP |
+| --- | --- |
+| ¿Qué tarjetas hay? | `GET /cashcards` |
+| ¿Cuál es la tarjeta número 1? | `GET /cashcards/1` |
+| ¿Qué tarjetas están a nombre de Lucía? | `GET /cashcards?ownerName=Luc%C3%ADa` |
 
-```java
-public record CashCard(Long id, Double amount, String ownerName) {}
-```
+En la segunda petición, `1` forma parte de la ruta e identifica una tarjeta. En la tercera, lo que sigue a `?` es un **parámetro de consulta** que filtra la colección. `Luc%C3%ADa` es la forma de escribir «Lucía» codificada en la URL.
 
----
+## 2. Crea el proyecto y prueba el primer endpoint
 
-## Lección 1 – ¿Qué es una API REST y qué vamos a construir?
+En [Spring Initializr](https://start.spring.io/), genera un proyecto **Maven** con **Java**, **Spring Boot 3.5.x**, **Java 17 o 21** y la dependencia **Spring Web**. Usa `com.example` como grupo y `cashcard` como nombre y artefacto. Abre el proyecto en tu IDE.
 
-#### Objetivos
-
-- Entender qué es una API REST.
-    
-- Entender qué es un **recurso** y un **endpoint**.
-    
-- Conocer el proyecto de ejemplo (Family Cash Card).
-    
-
-#### Conceptos clave 
-
-- **API**: puerta de entrada para que otros programas hablen con el tuyo.
-    
-- **REST**:
-    
-    - Usa **HTTP** (GET, POST, PUT, DELETE…).
-        
-    - Trabaja con **recursos** (por ejemplo `/cashcards`) representados normalmente en **JSON**.
-        
-    - Cada operación devuelve un **código de estado** HTTP (200 OK, 404 Not Found, 201 Created…).
-        
-- **Recurso `CashCard`**:
-    
-    - `id`: identificador único de la tarjeta.
-        
-    - `amount`: saldo actual.
-        
-    - `ownerName`: nombre del hijo/hija.
-        
-
-#### Endpoints que veremos en el módulo 1
-
-Solo lectura y errores básicos:
-
-- `GET /cashcards` → lista de tarjetas.
-    
-- `GET /cashcards/{id}` → detalle de una tarjeta.
-    
-- `GET /cashcards?ownerName=Pedro` → filtrado básico por propietario.
-    
-
-Más adelante (otros módulos) se podrían añadir:
-
-- `POST /cashcards` → crear nueva tarjeta.
-    
-- `PUT /cashcards/{id}` → actualizar tarjeta.
-    
-- `DELETE /cashcards/{id}` → borrar tarjeta.
-    
-
----
-
-## Lección 2 – Crear el proyecto con Spring Boot
-
-#### Objetivos
-
-- Crear un proyecto con **Spring Initializr**.
-    
-- Ejecutar la app y comprobar que responde.
-    
-
-#### Pasos con Spring Initializr
-
-1. Ir a [start.spring.io](https://start.spring.io/) ([spring.academy](https://spring.academy/courses/building-a-rest-api-with-spring-boot?utm_source=chatgpt.com "Building a REST API with Spring Boot"))
-    
-2. Configuración típica:
-    
-    - Project: **Maven Project**
-        
-    - Language: **Java**
-        
-    - Spring Boot: versión estable actual.
-        
-    - Group: `com.example`
-        
-    - Artifact: `cashcard`
-        
-    - Name: `cashcard`
-        
-    - Packaging: `jar`
-        
-    - Java: 17 (o 21 si tenéis).
-        
-3. Dependencias:
-    
-    - **Spring Web**.
-        
-
-Descargar y abrir en IntelliJ/Eclipse/STS.
-
-#### Clase principal
-
-```java
-package com.example.cashcard;
-
-import org.springframework.boot.SpringApplication;
-import org.springframework.boot.autoconfigure.SpringBootApplication;
-
-@SpringBootApplication
-public class CashcardApplication {
-
-    public static void main(String[] args) {
-        SpringApplication.run(CashcardApplication.class, args);
-    }
-}
-```
-
-Ejecutar `main` y comprobar en consola:
-
-- Algo tipo `Started CashcardApplication in X seconds`.
-    
-- Por defecto la app escucha en `http://localhost:8080`.
-    
-
-Si abres `http://localhost:8080` en el navegador, verás un **error Whitelabel** o 404 de Spring Boot: significa que la app está viva, pero aún no hay endpoints.
-
----
-
-## Lección 3 – Primer endpoint REST sencillo
-
-#### Objetivos
-
-- Entender qué es un **@RestController**.
-    
-- Crear un endpoint `GET /hello` que devuelva un texto.
-    
-
-#### Código
+Crea `HelloController.java` en `src/main/java/com/example/cashcard`, junto a la clase principal que ha generado Spring Initializr. En los pasos siguientes, coloca los demás archivos Java de la aplicación en esa misma carpeta.
 
 ```java
 package com.example.cashcard;
@@ -159,36 +35,24 @@ public class HelloController {
 
     @GetMapping("/hello")
     public String hello() {
-        return "Hola desde la API Family Cash Card";
+        return "Hola desde Family Cash Card";
     }
 }
 ```
 
-Puntos didácticos:
+`@RestController` indica que el valor devuelto por el método va en el cuerpo de la respuesta. `@GetMapping("/hello")` indica a Spring qué método debe ejecutar al recibir `GET /hello`.
 
-- `@RestController` = clase cuyos métodos devuelven datos (no HTML).
-    
-- `@GetMapping("/hello")` = este método se ejecuta cuando alguien hace `GET /hello`.
-    
-
-Probar en navegador o curl:
+Ejecuta la clase principal del proyecto y abre `http://localhost:8080/hello`. También puedes hacer la petición desde la terminal. Si usas PowerShell y `curl` se resuelve como un alias, escribe `curl.exe` en los ejemplos.
 
 ```bash
-curl http://localhost:8080/hello
+curl -i http://localhost:8080/hello
 ```
 
----
+La opción `-i` muestra el código de estado y las cabeceras junto al cuerpo. Busca `200`, que indica que la consulta se ha realizado correctamente, y el mensaje del controlador al final.
 
-## Lección 4 – Definir el recurso `CashCard` y devolver JSON
+## 3. Representa una tarjeta en Java y en JSON
 
-#### Objetivos
-
-- Crear la clase/record del recurso.
-    
-- Devolver un objeto como JSON.
-    
-
-#### Record `CashCard`
+Crea `CashCard.java`. Cada tarjeta tiene un identificador (`id`), un saldo en euros (`amount`) y el nombre de su titular (`ownerName`).
 
 ```java
 package com.example.cashcard;
@@ -196,409 +60,110 @@ package com.example.cashcard;
 public record CashCard(Long id, Double amount, String ownerName) {}
 ```
 
-#### Endpoint que devuelve una tarjeta
-
-```java
-package com.example.cashcard;
-
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RestController;
-
-@RestController
-public class CashCardController {
-
-    @GetMapping("/cashcards/sample")
-    public CashCard sample() {
-        return new CashCard(1L, 100.0, "Lucía");
-    }
-}
-```
-
-Si llamas a:
-
-```bash
-curl http://localhost:8080/cashcards/sample
-```
-
-Verás algo como:
+Cuando un controlador devuelve un objeto `CashCard`, Spring lo convierte en **JSON**, un formato de texto que el cliente puede leer. Así se verá la tarjeta de Lucía en el cuerpo de una respuesta:
 
 ```json
 {
   "id": 1,
-  "amount": 100.0,
+  "amount": 20.0,
   "ownerName": "Lucía"
 }
 ```
 
-> Spring usa **Jackson** internamente para convertir el objeto Java a JSON automáticamente. ([spring.academy](https://spring.academy/courses/building-a-rest-api-with-spring-boot?utm_source=chatgpt.com "Building a REST API with Spring Boot"))
+## 4. Lista las tarjetas y filtra por titular
 
----
-
-## Lección 5 – Devolver una lista de recursos (colecciones)
-
-#### Objetivos
-
-- Devolver varias tarjetas en un solo endpoint.
-    
-- Entender que una **colección** se representa como un **array JSON**.
-    
-
-#### Lista en memoria
-
-De momento, sin BBDD: usamos una lista fija.
+Crea `CashCardController.java` con tres tarjetas de ejemplo.
 
 ```java
 package com.example.cashcard;
+
+import java.util.List;
 
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
-
-@RestController
-public class CashCardCollectionController {
-
-    @GetMapping("/cashcards")
-    public List<CashCard> findAll() {
-        return List.of(
-            new CashCard(1L, 100.0, "Lucía"),
-            new CashCard(2L, 50.0, "Marcos"),
-            new CashCard(3L, 75.5, "Ana")
-        );
-    }
-}
-```
-
-Respuesta JSON:
-
-```json
-[
-  { "id": 1, "amount": 100.0, "ownerName": "Lucía" },
-  { "id": 2, "amount": 50.0,  "ownerName": "Marcos" },
-  { "id": 3, "amount": 75.5,  "ownerName": "Ana" }
-]
-```
-
-Actividades:
-
-- Añade más tarjetas.
-    
-- Cambia los nombres/amount y vuelvan a ejecutar.
-    
-
----
-
-## Lección 6 – `@PathVariable`: obtener un recurso por su ID
-
-#### Objetivos
-
-- Usar **variables de ruta** (`/cashcards/{id}`).
-    
-- Introducir `Optional` y pasar de lista a “repositorio” en memoria.
-    
-
-#### Repositorio muy simple en memoria
-
-```java
-package com.example.cashcard;
-
-import org.springframework.stereotype.Repository;
-
-import java.util.List;
-import java.util.Optional;
-
-@Repository
-public class CashCardRepository {
-
-    private final List<CashCard> data = List.of(
-        new CashCard(1L, 100.0, "Lucía"),
-        new CashCard(2L, 50.0, "Marcos"),
-        new CashCard(3L, 75.5, "Ana")
-    );
-
-    public List<CashCard> findAll() {
-        return data;
-    }
-
-    public Optional<CashCard> findById(Long id) {
-        return data.stream()
-                .filter(c -> c.id().equals(id))
-                .findFirst();
-    }
-}
-```
-
-#### Controlador con `@PathVariable`
-
-```java
-package com.example.cashcard;
-
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/cashcards")
 public class CashCardController {
 
-    private final CashCardRepository repository;
-
-    public CashCardController(CashCardRepository repository) {
-        this.repository = repository;
-    }
+    private final List<CashCard> cards = List.of(
+            new CashCard(1L, 20.0, "Lucía"),
+            new CashCard(2L, 15.0, "Marcos"),
+            new CashCard(3L, 12.5, "Ana")
+    );
 
     @GetMapping
-    public List<CashCard> findAll() {
-        return repository.findAll();
-    }
+    public List<CashCard> findAll(
+            @RequestParam(name = "ownerName", required = false) String ownerName) {
+        if (ownerName == null) {
+            return cards;
+        }
 
-    @GetMapping("/{id}")
-    public ResponseEntity<CashCard> findById(@PathVariable Long id) {
-        return repository.findById(id)
-                .map(ResponseEntity::ok)       // 200 OK con el cuerpo
-                .orElseGet(() -> ResponseEntity.notFound().build()); // 404
+        return cards.stream()
+                .filter(card -> card.ownerName().equalsIgnoreCase(ownerName))
+                .toList();
     }
 }
 ```
 
-Explicación didáctica:
+`@RequestMapping("/cashcards")` fija la ruta común del controlador. `@RequestParam` recoge el filtro de la URL. Si el cliente omite el parámetro, el método devuelve todas las tarjetas.
 
-- `@RequestMapping("/cashcards")` → prefijo común.
-    
-- `@GetMapping("/{id}")` → `{id}` es un hueco que se mapea al parámetro `@PathVariable Long id`.
-    
-- Si lo encontramos → `200 OK`.
-    
-- Si no → `404 Not Found`.
-    
+Reinicia la aplicación y prueba estas tres peticiones:
 
----
+```bash
+curl -i http://localhost:8080/cashcards
+curl -i "http://localhost:8080/cashcards?ownerName=Luc%C3%ADa"
+curl -i "http://localhost:8080/cashcards?ownerName=Pedro"
+```
 
-## Lección 7 – `@RequestParam` (filtrar recursos por parámetros)
+Las tres devuelven `200 OK` y un **array JSON**. La primera contiene tres tarjetas, la segunda contiene solo la de Lucía y la tercera devuelve `[]`. En esa última petición la consulta se ha ejecutado correctamente y el filtro ha encontrado cero coincidencias.
 
-#### Objetivos
+## 5. Consulta una tarjeta por su identificador
 
-- Introducir **parámetros de consulta**: `?ownerName=Lucía`.
-    
-- Ver cómo son opcionales.
-    
-
-#### Código
+Añade estos imports a `CashCardController.java`:
 
 ```java
-@GetMapping(params = "ownerName")
-public List<CashCard> findByOwner(@RequestParam String ownerName) {
-    return repository.findAll().stream()
-            .filter(c -> c.ownerName().equalsIgnoreCase(ownerName))
-            .toList();
-}
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PathVariable;
 ```
 
-Explicación:
-
-- `@GetMapping(params = "ownerName")` hace que este método responda solo cuando la URL tiene el parámetro `ownerName`.
-    
-- Ejemplo:
-    
-    - `GET /cashcards?ownerName=Lucía` → lista filtrada.
-        
-
-Puedes combinarlo en el mismo controlador donde ya tienes `findAll()`:
-
-```java
-@GetMapping
-public List<CashCard> findAll() {
-    return repository.findAll();
-}
-```
-
-Spring decide qué método llamar según la presencia del parámetro `ownerName`.
-
----
-
-## Lección 8 – Códigos de estado HTTP y diseño de endpoints
-
-#### Objetivos
-
-- Entender cuándo devolver 200, 404, 400…
-    
-- Introducir buenas prácticas básicas de diseño REST.
-    
-
-#### Códigos de estado que ya usamos
-
-- `200 OK` → cuando una lectura se realiza con éxito.
-    
-- `404 Not Found` → cuando no hay recurso con ese `id`.
-    
-
-Con `ResponseEntity` podríamos devolver otros:
+Añade este método dentro de la clase, debajo de `findAll`:
 
 ```java
 @GetMapping("/{id}")
-public ResponseEntity<CashCard> findById(@PathVariable Long id) {
+public ResponseEntity<CashCard> findById(@PathVariable("id") long id) {
     if (id <= 0) {
-        return ResponseEntity.badRequest().build(); // 400 Bad Request
+        return ResponseEntity.badRequest().build();
     }
 
-    return repository.findById(id)
+    return cards.stream()
+            .filter(card -> card.id() == id)
+            .findFirst()
             .map(ResponseEntity::ok)
             .orElseGet(() -> ResponseEntity.notFound().build());
 }
 ```
 
-#### Buenas prácticas de diseño REST
+`@PathVariable` toma el identificador de la ruta. Por ejemplo, cuando llega `GET /cashcards/1`, Spring pasa el valor `1` al método. `ResponseEntity` permite decidir el código de estado y, cuando hay una tarjeta, incluirla en el cuerpo.
 
-Comentar:
+| Petición | Resultado |
+| --- | --- |
+| `GET /cashcards/1` | `200 OK` con un objeto JSON que representa la tarjeta de Lucía. |
+| `GET /cashcards/99` | `404 Not Found` porque no existe la tarjeta número 99. |
+| `GET /cashcards/0` | `400 Bad Request` porque el identificador debe ser positivo. |
 
-- Los recursos se nombran en **plural y sustantivo**:
-    
-    - `/cashcards`, `/users`, `/orders`, etc.
-        
-- Operaciones se expresan con **verbos HTTP**:
-    
-    - `GET /cashcards` → listar.
-        
-    - `GET /cashcards/{id}` → ver detalle.
-        
-    - (En otros módulos) `POST`, `PUT`, `DELETE`…
-        
-- No mezclar verbos en la URL:
-    
-    - Evitar `/getAllCashCards` → mejor `GET /cashcards`.
-        
+Reinicia la aplicación, prueba las tres rutas con `curl -i` y compara los códigos de estado con los de la tabla. Fíjate en la diferencia entre buscar una tarjeta concreta que no existe (`404`) y filtrar una colección que da cero resultados (`200` con `[]`).
 
-Actividad:
+## 6. Protege las consultas con Spring Security
 
-- Propon endpoints para otra app (por ejemplo: biblioteca, reservas, etc.) usando este estilo.
-    
+Hasta ahora cualquiera que pueda llamar a la API puede consultar las tarjetas. En este paso, `/hello` seguirá siendo público y las consultas de tarjetas quedarán reservadas a usuarios con los roles `PARENT` o `ADMIN`.
 
----
+- **Autenticación**. El servidor comprueba quién hace la petición mediante su usuario y contraseña.
+- **Autorización**. El servidor comprueba si ese usuario tiene permiso para acceder a la ruta.
 
-## Lección 9 – Probar la API (curl, Postman) y tests básicos
-
-#### Objetivos
-
-- Practicar pruebas manuales con **curl** o **Postman/Insomnia**.
-    
-- Ver un ejemplo de test de integración muy simple.
-    
-
-#### Pruebas manuales con curl
-
-Ejemplos:
-
-```bash
-## Lista todas las tarjetas
-curl http://localhost:8080/cashcards
-
-## Ver una tarjeta concreta
-curl http://localhost:8080/cashcards/1
-
-## Tarjeta inexistente
-curl -i http://localhost:8080/cashcards/99
-## Fíjate en el código de estado HTTP en la respuesta
-```
-
-Con Postman / Insomnia:
-
-- Crear una colección.
-    
-- Añadir las llamadas `GET /cashcards`, `GET /cashcards/{id}`, etc.
-    
-- Mirar pestaña “Status”, “Headers” y “Body”.
-    
-
-#### Test de integración básico con Spring Boot
-
-Añadir dependencia en `pom.xml` (si no viene ya) ([spring.academy](https://spring.academy/courses/building-a-rest-api-with-spring-boot?utm_source=chatgpt.com "Building a REST API with Spring Boot"))
-
-```xml
-<dependency>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter-test</artifactId>
-    <scope>test</scope>
-</dependency>
-```
-
-Test usando `TestRestTemplate`:
-
-```java
-package com.example.cashcard;
-
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
-import org.springframework.http.ResponseEntity;
-
-import static org.assertj.core.api.Assertions.assertThat;
-
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-class CashcardApplicationTests {
-
-    @Autowired
-    private TestRestTemplate restTemplate;
-
-    @Test
-    void shouldReturnListOfCashCards() {
-        ResponseEntity<CashCard[]> response =
-                restTemplate.getForEntity("/cashcards", CashCard[].class);
-
-        assertThat(response.getStatusCode().value()).isEqualTo(200);
-        assertThat(response.getBody()).isNotNull();
-        assertThat(response.getBody().length).isGreaterThan(0);
-    }
-
-    @Test
-    void shouldReturnNotFoundForUnknownId() {
-        ResponseEntity<CashCard> response =
-                restTemplate.getForEntity("/cashcards/9999", CashCard.class);
-
-        assertThat(response.getStatusCode().value()).isEqualTo(404);
-    }
-}
-```
-
----
-# Ejercicio 2 – Developing a Secure App
-
-Se asume que ya tienes el ejercicio 1 hecho:
-
-- Proyecto `cashcard` con Spring Boot.
-    
-- Endpoints `GET /cashcards`, `GET /cashcards/{id}` y alguno sencillo como `GET /hello`.
-
-Objetivo:
-
-> Pasar de una API abierta a una API **protegida con Spring Security**, con:
-> 
-> - Autenticación (¿quién eres?)
->     
-> - Autorización (¿qué puedes hacer?)
->     
-> - Usuarios y roles en memoria.
->     
-> - Tests de integración que incluyan seguridad.
->     
-
-Tecnología: **Spring Boot 3 + Spring Security 6**.
-
----
-
-## Lección 1 – Activar Spring Security en la API
-
-#### Objetivos
-
-- Entender qué añade **Spring Security** por defecto.
-    
-- Ver qué pasa cuando “enciendes” seguridad en una API REST que ya funciona.
-    
-
-#### 1. Añadir dependencia al `pom.xml`
-
-En el `pom.xml` añade:
+Añade esta dependencia dentro de `<dependencies>` en `pom.xml` y recarga el proyecto Maven:
 
 ```xml
 <dependency>
@@ -607,313 +172,70 @@ En el `pom.xml` añade:
 </dependency>
 ```
 
-Guarda, recarga Maven y arranca la aplicación otra vez.
-
-#### 2. Comportamiento por defecto
-
-Al arrancar, Spring Boot:
-
-- Activa una **configuración de seguridad por defecto**.
-    
-- Protege **todas** las URLs.
-    
-- Crea un usuario por defecto:
-    
-    - **username**: `user`
-        
-    - **password**: aleatoria, aparece en el log de arranque.
-        
-
-En consola verás algo como:
-
-```text
-Using generated security password: 8e557245-73e2-4286-969a-ff57fe326336
-```
-
-#### 3. Efecto en la API
-
-Si haces:
-
-```bash
-curl http://localhost:8080/cashcards
-```
-
-Verás una respuesta `401 Unauthorized` o el navegador te pedirá usuario/contraseña.
-
-> **Mensaje importante**:  
-> “Spring Security, con una simple dependencia, pone un **candado** global a la API. Todo está protegido hasta que _tú_ digas lo contrario, por tanto NO podrás entrar a la aplición hasta que así lo configures.”
-
-
----
-
-## Lección 2 – Configuración básica con `SecurityFilterChain`
-
-#### Objetivos
-
-- Dejar de usar la configuración “mágica” por defecto.
-    
-- Definir nuestras **reglas de seguridad**:
-    
-    - Qué endpoints son públicos.
-        
-    - Cuáles requieren autenticación.
-        
-    - Usar **HTTP Basic** para la API.
-        
-    - Desactivar CSRF en una API stateless.
-        
-
-#### 1. Crear clase de configuración
-
-Crea `SecurityConfig.java`:
+Crea `SecurityConfig.java` con las reglas y dos usuarios de prueba en memoria. `BCryptPasswordEncoder` convierte las contraseñas de prueba en hashes para que Spring pueda verificarlas.
 
 ```java
 package com.example.cashcard;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
-import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.provisioning.InMemoryUserDetailsManager;
+import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
-@EnableWebSecurity
 public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        http
-            // Para API REST sin sesiones, solemos desactivar CSRF
-            .csrf(csrf -> csrf.disable())
-            // Reglas de autorización
-            .authorizeHttpRequests(auth -> auth
-                // Endpoint público
+        http.authorizeHttpRequests(auth -> auth
                 .requestMatchers("/hello").permitAll()
-                // (Opcional) healthcheck público si usas Actuator
-                .requestMatchers("/actuator/health").permitAll()
-                // Todo lo demás requiere autenticación
+                .requestMatchers("/cashcards", "/cashcards/**").hasAnyRole("PARENT", "ADMIN")
                 .anyRequest().authenticated()
-            )
-            // Autenticación HTTP Basic (usuario/contraseña en cabecera Authorization)
-            .httpBasic(Customizer.withDefaults());
+        ).httpBasic(Customizer.withDefaults());
 
         return http.build();
+    }
+
+    @Bean
+    PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+
+    @Bean
+    UserDetailsService users(PasswordEncoder encoder) {
+        return new InMemoryUserDetailsManager(
+                User.withUsername("parent")
+                        .password(encoder.encode("parent123"))
+                        .roles("PARENT")
+                        .build(),
+                User.withUsername("admin")
+                        .password(encoder.encode("admin123"))
+                        .roles("ADMIN")
+                        .build()
+        );
     }
 }
 ```
 
-Puntos didácticos:
-
-- Ahora la seguridad ya **no es la por defecto**, es la que tú defines con el bean `SecurityFilterChain`.
-    
-- `csrf.disable()` es razonable en **APIs stateless** sin sesión ni formularios HTML.
-    
-- `requestMatchers("/hello").permitAll()` deja el “hola” sin candado para probar.
-    
-
-#### 2. Probar comportamiento
-
-- `GET /hello` → debería funcionar sin credenciales.
-    
-- `GET /cashcards` → debe pedir usuario/contraseña.
-    
-
-Con curl:
+Reinicia la aplicación y compara las respuestas. La opción `-u` de `curl` envía las credenciales mediante HTTP Basic.
 
 ```bash
-## público
-curl http://localhost:8080/hello
-
-## protegido
-curl http://localhost:8080/cashcards              # 401
-curl -u user:PWD http://localhost:8080/cashcards  # 200
-```
-
----
-
-## Lección 3 – Usuarios, contraseñas y roles en memoria
-
-#### Objetivos
-
-- Dejar de usar el usuario por defecto y crear los nuestros.
-    
-- Entender:
-    
-    - `UserDetails`
-        
-    - `UserDetailsService`
-        
-    - `PasswordEncoder` (BCrypt).
-        
-
-#### 1. Definir un `PasswordEncoder`
-
-En `SecurityConfig`:
-
-```java
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.crypto.password.PasswordEncoder;
-
-@Bean
-public PasswordEncoder passwordEncoder() {
-    return new BCryptPasswordEncoder();
-}
-```
-
-> BCrypt genera hashes robustos, y es el enfoque recomendado para contraseñas.
-
-#### 2. Crear usuarios en memoria
-
-Seguimos en `SecurityConfig`:
-
-```java
-import org.springframework.context.annotation.Bean;
-import org.springframework.security.core.userdetails.User;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
-
-@Bean
-public UserDetailsService userDetailsService(PasswordEncoder encoder) {
-    UserDetails parent = User.withUsername("parent")
-            .password(encoder.encode("parent123"))
-            .roles("PARENT")  // se convertirá en ROLE_PARENT
-            .build();
-
-    UserDetails admin = User.withUsername("admin")
-            .password(encoder.encode("admin123"))
-            .roles("ADMIN")
-            .build();
-
-    return new InMemoryUserDetailsManager(parent, admin);
-}
-```
-
-Explicación:
-
-- `UserDetailsService` es el **“servicio de usuarios”**.
-    
-- `InMemoryUserDetailsManager` guarda usuarios simplemente en memoria (ideal para demo y tests).
-    
-- `.roles("PARENT")` en realidad genera la autoridad `ROLE_PARENT`.
-    
-
-#### 3. Probar con curl
-
-```bash
-## Falla sin credenciales
+curl -i http://localhost:8080/hello
 curl -i http://localhost:8080/cashcards
-
-## Con usuario parent
-curl -u parent:parent123 http://localhost:8080/cashcards
-
-## Con admin
-curl -u admin:admin123 http://localhost:8080/cashcards
+curl -i -u parent:parent123 http://localhost:8080/cashcards/1
 ```
 
-De momento, ambos usuarios tienen acceso (aún no hemos aplicado reglas por rol).
+La primera petición devuelve `200 OK`. La segunda devuelve `401 Unauthorized` porque faltan las credenciales. La tercera devuelve `200 OK` con la tarjeta de Lucía. En esta práctica, los roles `PARENT` y `ADMIN` pueden consultar todas las tarjetas de ejemplo.
 
----
+## 7. Comprueba el comportamiento con pruebas automáticas
 
-## Lección 4 – Autorización basada en roles en los endpoints
-
-#### Objetivos
-
-- Distinguir entre:
-    
-    - **Autenticación**: quién eres.
-        
-    - **Autorización**: qué se te permite hacer.
-        
-- Restringir ciertos endpoints a un rol concreto:
-    
-    - Ej: `PARENT` puede ver sus tarjetas.
-        
-    - `ADMIN` podría realizar operaciones más sensibles (en módulos posteriores).
-        
-
-#### 1. Reglas por rol en HTTP
-
-Modifica tu `securityFilterChain`:
-
-```java
-@Bean
-SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-    http
-        .csrf(csrf -> csrf.disable())
-        .authorizeHttpRequests(auth -> auth
-            .requestMatchers("/hello").permitAll()
-            // Ejemplo: sólo usuarios autenticados pueden leer cashcards
-            .requestMatchers(HttpMethod.GET, "/cashcards/**")
-                .hasAnyRole("PARENT", "ADMIN")
-            // (En siguientes módulos) POST/PUT/DELETE sólo para ADMIN
-            // .requestMatchers(HttpMethod.POST, "/cashcards/**").hasRole("ADMIN")
-            .anyRequest().authenticated()
-        )
-        .httpBasic(Customizer.withDefaults());
-
-    return http.build();
-}
-```
-
-Explicación:
-
-- `hasAnyRole("PARENT", "ADMIN")` → se traduce internamente a `hasAnyAuthority("ROLE_PARENT","ROLE_ADMIN")`.
-    
-- Si haces `curl` sin credenciales → `401 Unauthorized`.
-    
-- Si haces `curl` con credenciales pero sin los roles adecuados (en otros escenarios) → `403 Forbidden`.
-    
-
-> Aquí puedes introducir el concepto de **Principio de mínimo privilegio**:  
-> dar a cada rol sólo los permisos necesarios para su tarea.
-
-#### 2. Conectar esto con el dominio “Family Cash Card”
-
-Para:
-
-- `PARENT` → padre/madre que puede ver sus tarjetas.
-    
-- `ADMIN` → rol del sistema que desde un panel interno podría crear/borrar tarjetas, gestionar usuarios, etc.
-    
-
-Más adelante (otro módulo) podríais:
-
-- Introducir un campo `owner` y hacer que el usuario autenticado solo pueda ver sus tarjetas (`Principal.getName()` + filtrado).
-    
-- Añadir operaciones `POST`, `PUT`, `DELETE` y limitarlas a `ADMIN`.
-    
-
----
-
-## Lección 5 – Tests de integración con seguridad
-
-#### Objetivos
-
-- Escribir tests que comprueben:
-    
-    - Que sin credenciales no se accede.
-        
-    - Que con el usuario correcto sí se accede.
-        
-- Usar `TestRestTemplate` con HTTP Basic.
-    
-
-#### 1. Configurar el test
-
-En `pom.xml` ya deberías tener:
-
-```xml
-<dependency>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter-test</artifactId>
-    <scope>test</scope>
-</dependency>
-```
-
-Crea `CashcardSecurityTests.java`:
+Con `spring-boot-starter-test` en `pom.xml`, crea `CashCardApiTests.java` en `src/test/java/com/example/cashcard`. Spring inicia la aplicación en un puerto libre y envía peticiones HTTP, igual que hiciste desde la terminal.
 
 ```java
 package com.example.cashcard;
@@ -923,131 +245,33 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-class CashcardSecurityTests {
+class CashCardApiTests {
 
     @Autowired
-    private TestRestTemplate restTemplate;
+    private TestRestTemplate client;
 
     @Test
-    void anonymousUserCannotAccessCashcards() {
-        ResponseEntity<String> response =
-                restTemplate.getForEntity("/cashcards", String.class);
+    void rejectsRequestsWithoutCredentials() {
+        var response = client.getForEntity("/cashcards", String.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 
     @Test
-    void parentUserCanAccessCashcards() {
-        ResponseEntity<String> response =
-                restTemplate
-                        .withBasicAuth("parent", "parent123")
-                        .getForEntity("/cashcards", String.class);
+    void returnsAnExistingCardForAnAllowedUser() {
+        var response = client.withBasicAuth("parent", "parent123")
+                .getForEntity("/cashcards/1", CashCard.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-    }
-
-    @Test
-    void unknownUserCannotAccessCashcards() {
-        ResponseEntity<String> response =
-                restTemplate
-                        .withBasicAuth("intruso", "wrong")
-                        .getForEntity("/cashcards", String.class);
-
-        // Spring responde 401 si las credenciales no son válidas
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(response.getBody()).isEqualTo(new CashCard(1L, 20.0, "Lucía"));
     }
 }
 ```
 
-Puntos a remarcar:
+Ejecuta las pruebas desde el IDE o con `./mvnw test` (`.\mvnw.cmd test` en PowerShell).
 
-- `WebEnvironment.RANDOM_PORT` levanta la app real en un puerto de test.
-    
-- `TestRestTemplate` hace peticiones HTTP “de verdad” (no es un mock).
-    
-- `withBasicAuth` añade la cabecera `Authorization: Basic ...`.
-    
-  
-
----
-
-## Lección 6 – Buenas prácticas y siguientes pasos
-
-#### Objetivos
-
-- Conectar lo que han hecho con prácticas reales en producción.
-    
-- Introducir conceptos para módulos futuros: JWT, OAuth2, sesiones, etc.
-    
-
-#### 1. Buenas prácticas para una API REST protegida
-
-Atento:
-
-1. **No guardar contraseñas en texto plano**
-    
-    - Usar `PasswordEncoder` (BCrypt, Argon2, etc.).
-        
-2. **API stateless**:
-    
-    - Desactivar sesiones (`SessionCreationPolicy.STATELESS`) y CSRF si no hay formularios y usas tokens/Basic Auth.
-        
-3. **Principio de mínimo privilegio**:
-    
-    - Roles con permisos justos, no `ADMIN` para todo.
-        
-4. **No exponer información sensible**:
-    
-    - Mensajes de error genéricos (“credenciales inválidas”) mejor que “usuario no existe”.
-        
-5. **Pruebas automáticas de seguridad**:
-    
-    - Tests como los de la lección 5 son imprescindibles.
-        
-
-Ejemplo de configuración más “realista” para API stateless:
-
-```java
-import org.springframework.security.config.http.SessionCreationPolicy;
-
-@Bean
-SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-    http
-        .csrf(csrf -> csrf.disable())
-        .sessionManagement(session ->
-                session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-        .authorizeHttpRequests(auth -> auth
-            .requestMatchers("/hello").permitAll()
-            .requestMatchers(HttpMethod.GET, "/cashcards/**")
-                .hasAnyRole("PARENT", "ADMIN")
-            .anyRequest().authenticated()
-        )
-        .httpBasic(Customizer.withDefaults());
-
-    return http.build();
-}
-```
-
-#### 2. En el mundo real
-
-Atención:
-
-- En un entorno real, en vez de `InMemoryUserDetailsManager`:
-    
-    - usarías **Base de Datos** (Spring Data + `UserEntity`).
-        
-    - o un **proveedor externo** (OAuth2, OpenID Connect, Keycloak, etc.).
-        
-- Para APIs móviles / SPAs modernas:
-    
-    - lo típico es usar **JWT** o **tokens de acceso OAuth2**, no Basic Auth.
-        
-
-
-
-
+Añade una tarjeta de ejemplo con un identificador nuevo. Escribe la petición para consultarla por identificador y otra para buscar las tarjetas de su titular. Antes de ejecutarlas, predice si cada respuesta tendrá un objeto JSON o un array.
