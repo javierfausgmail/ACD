@@ -2,19 +2,20 @@
 
 Imagina que una familia quiere consultar desde el móvil cuánto dinero de la paga le queda a cada hijo. La pantalla puede mostrar «Lucía · 20 €», pero antes necesita pedirle ese dato al servidor. ¿Cómo le indica qué tarjeta quiere consultar? ¿Qué recibe si la tarjeta no existe?
 
-En **Family Cash Card** vas a construir el servidor que responde a esas preguntas. Una **Cash Card** representa una tarjeta virtual con el dinero de bolsillo de un hijo o hija, como un monedero digital. Para esta práctica basta con guardar su identificador, su saldo y el nombre del titular. Los datos son ficticios y estarán en memoria. Solo vas a hacer consultas.
+En **Family Cash Card** vas a construir el servidor que responde a esas preguntas. Una **Cash Card** representa una tarjeta virtual con el dinero de bolsillo de un hijo o hija, como un monedero digital. Para esta práctica basta con guardar su identificador, su saldo y el nombre del titular. Los datos son ficticios y estarán en memoria. Primero aprenderás a consultar las tarjetas y después añadirás una nueva.
 
 ## 1. De la pregunta a la petición HTTP
 
 Una **API** permite que dos programas se comuniquen. En este ejemplo, el cliente (la app del móvil, el navegador o `curl`) envía una petición HTTP y tu aplicación Spring Boot devuelve una respuesta.
 
-En una **API REST**, organizamos las operaciones en torno a **recursos**. Una tarjeta es un recurso y `/cashcards` identifica la colección de tarjetas. Un **endpoint** se identifica por el método HTTP y la ruta que recibe la petición. Vamos a usar `GET` para leer datos.
+En una **API REST**, organizamos las operaciones en torno a **recursos**. Una tarjeta es un recurso y `/cashcards` identifica la colección de tarjetas. Un **endpoint** se identifica por el método HTTP y la ruta que recibe la petición. Usaremos `GET` para leer datos y `POST` para crear una tarjeta.
 
 | Qué quiere saber el cliente | Petición HTTP |
 | --- | --- |
 | ¿Qué tarjetas hay? | `GET /cashcards` |
 | ¿Cuál es la tarjeta número 1? | `GET /cashcards/1` |
 | ¿Qué tarjetas están a nombre de Lucía? | `GET /cashcards?ownerName=Luc%C3%ADa` |
+| ¿Cómo añado una tarjeta? | `POST /cashcards` |
 
 En la segunda petición, `1` forma parte de la ruta e identifica una tarjeta. En la tercera, lo que sigue a `?` es un **parámetro de consulta** que filtra la colección. `Luc%C3%ADa` es la forma de escribir «Lucía» codificada en la URL.
 
@@ -233,12 +234,113 @@ curl -i -u parent:parent123 http://localhost:8080/cashcards/1
 
 La primera petición devuelve `200 OK`. La segunda devuelve `401 Unauthorized` porque faltan las credenciales. La tercera devuelve `200 OK` con la tarjeta de Lucía. En esta práctica, los roles `PARENT` y `ADMIN` pueden consultar todas las tarjetas de ejemplo.
 
-## 7. Comprueba el comportamiento con pruebas automáticas
+## 7. Crea una tarjeta con `POST /cashcards`
+
+Una familia quiere añadir una tarjeta con 25 € para Sara. Enviará un `POST` a la misma ruta que usamos para listar tarjetas, `/cashcards`. El cliente indica el nombre y el saldo en el cuerpo de la petición. El servidor asigna el identificador, guarda la tarjeta y devuelve `201 Created`.
+
+### Guarda las tarjetas en memoria
+
+En `CashCardController.java`, añade estos imports:
+
+```java
+import java.net.URI;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicLong;
+
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+```
+
+Sustituye el campo `cards` por estos dos campos. La lista admite nuevas tarjetas mientras otras peticiones la consultan y el contador asigna identificadores distintos aunque lleguen dos altas a la vez.
+
+```java
+private final List<CashCard> cards = new CopyOnWriteArrayList<>(List.of(
+        new CashCard(1L, 20.0, "Lucía"),
+        new CashCard(2L, 15.0, "Marcos"),
+        new CashCard(3L, 12.5, "Ana")
+));
+private final AtomicLong lastId = new AtomicLong(3);
+```
+
+Crea `CreateCashCardRequest.java` para representar los datos que envía el cliente:
+
+```java
+package com.example.cashcard;
+
+public record CreateCashCardRequest(Double amount, String ownerName) {}
+```
+
+Añade este método dentro de `CashCardController`, junto a los métodos `GET`:
+
+```java
+@PostMapping
+public ResponseEntity<CashCard> create(@RequestBody CreateCashCardRequest request) {
+    if (request.ownerName() == null || request.ownerName().isBlank()
+            || request.amount() == null || !Double.isFinite(request.amount())
+            || request.amount() < 0) {
+        return ResponseEntity.badRequest().build();
+    }
+
+    var card = new CashCard(lastId.incrementAndGet(), request.amount(),
+            request.ownerName().strip());
+    cards.add(card);
+
+    return ResponseEntity.created(URI.create("/cashcards/" + card.id()))
+            .body(card);
+}
+```
+
+`@RequestBody` convierte el JSON de la petición en un objeto Java. Si el nombre está vacío o el saldo falta, es negativo o no es un número finito, el método responde con `400 Bad Request`. Si la tarjeta se crea, la cabecera `Location` indica la ruta para consultarla y el cuerpo contiene la tarjeta completa. Las tarjetas añadidas se pierden al reiniciar la aplicación.
+
+### Permite crear tarjetas al administrador
+
+Añade `import org.springframework.http.HttpMethod;` a `SecurityConfig.java` y sustituye el método `securityFilterChain`. Conserva los dos usuarios de prueba.
+
+```java
+@Bean
+SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    http
+            .csrf(csrf -> csrf.ignoringRequestMatchers("/cashcards"))
+            .authorizeHttpRequests(auth -> auth
+                    .requestMatchers("/hello").permitAll()
+                    .requestMatchers(HttpMethod.POST, "/cashcards").hasRole("ADMIN")
+                    .requestMatchers("/cashcards", "/cashcards/**").hasAnyRole("PARENT", "ADMIN")
+                    .anyRequest().authenticated()
+            )
+            .httpBasic(Customizer.withDefaults());
+
+    return http.build();
+}
+```
+
+Spring aplica la primera regla que coincide, así que la regla específica del `POST` va antes que la regla general de `/cashcards`. Para probar el alta desde Bruno, la comprobación del token CSRF se omite solo en la ruta exacta `/cashcards` de esta práctica local. La petición sigue requiriendo las credenciales de un administrador.
+
+### Prueba el alta en Bruno
+
+1. Reinicia la aplicación y crea una petición **POST** a `http://localhost:8080/cashcards`.
+2. En **Auth → Basic Auth**, introduce `admin` como usuario y `admin123` como contraseña.
+3. En **Body → JSON**, escribe:
+
+   ```json
+   {
+     "amount": 25.0,
+     "ownerName": "Sara"
+   }
+   ```
+
+4. Pulsa **Send**. La primera alta después de arrancar la aplicación devuelve `201 Created`, la cabecera `Location: /cashcards/4` y un objeto JSON con `id: 4`, `amount: 25.0` y `ownerName: "Sara"`.
+5. Abre otra petición y usa **GET** con la ruta indicada en `Location`. Con las credenciales de `parent` o `admin` deberías recibir `200 OK` y la tarjeta que acabas de crear.
+
+Vuelve a enviar el `POST` con las credenciales de `parent` para comprobar que devuelve `403 Forbidden`. Prueba después con `admin` y un saldo negativo para obtener `400 Bad Request`.
+
+## 8. Comprueba el comportamiento con pruebas automáticas
 
 Con `spring-boot-starter-test` en `pom.xml`, crea `CashCardApiTests.java` en `src/test/java/com/example/cashcard`. Spring inicia la aplicación en un puerto libre y envía peticiones HTTP, igual que hiciste desde la terminal.
 
 ```java
 package com.example.cashcard;
+
+import java.net.URI;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -269,9 +371,29 @@ class CashCardApiTests {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).isEqualTo(new CashCard(1L, 20.0, "Lucía"));
     }
+
+    @Test
+    void createsACardForAnAdmin() {
+        var request = new CreateCashCardRequest(25.0, "Sara");
+        var response = client.withBasicAuth("admin", "admin123")
+                .postForEntity("/cashcards", request, CashCard.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        var card = response.getBody();
+        assertThat(card).isNotNull();
+        assertThat(card.ownerName()).isEqualTo("Sara");
+        assertThat(card.amount()).isEqualTo(25.0);
+        assertThat(response.getHeaders().getLocation())
+                .isEqualTo(URI.create("/cashcards/" + card.id()));
+
+        var saved = client.withBasicAuth("parent", "parent123")
+                .getForEntity("/cashcards/" + card.id(), CashCard.class);
+        assertThat(saved.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(saved.getBody()).isEqualTo(card);
+    }
 }
 ```
 
 Ejecuta las pruebas desde el IDE o con `./mvnw test` (`.\mvnw.cmd test` en PowerShell).
 
-Añade una tarjeta de ejemplo con un identificador nuevo. Escribe la petición para consultarla por identificador y otra para buscar las tarjetas de su titular. Antes de ejecutarlas, predice si cada respuesta tendrá un objeto JSON o un array.
+Crea otra tarjeta desde Bruno. Escribe la petición para consultarla por el identificador devuelto y otra para buscar las tarjetas de su titular. Antes de ejecutarlas, predice si cada respuesta tendrá un objeto JSON o un array.
