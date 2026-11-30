@@ -21,7 +21,7 @@ En la segunda petición, `1` forma parte de la ruta e identifica una tarjeta. En
 
 ## 2. Crea el proyecto y prueba el primer endpoint
 
-En [Spring Initializr](https://start.spring.io/), genera un proyecto **Maven** con **Java**, **Spring Boot 3.5.x**, **Java 17 o 21** y la dependencia **Spring Web**. Usa `com.example` como grupo y `cashcard` como nombre y artefacto. Abre el proyecto en tu IDE.
+En [Spring Initializr](https://start.spring.io/), genera un proyecto **Maven** con **Java**, **Spring Boot 3.5.x**, **Java 17 o 21** y la dependencia **Spring Web**. Usa `com.example` como grupo y `cashcard` como nombre y artefacto. Abre el proyecto en tu IDE. Al final del tutorial tienes el `pom.xml` completo del proyecto terminado.
 
 Crea `HelloController.java` en `src/main/java/com/example/cashcard`, junto a la clase principal que ha generado Spring Initializr. En los pasos siguientes, coloca los demás archivos Java de la aplicación en esa misma carpeta.
 
@@ -164,7 +164,7 @@ Hasta ahora cualquiera que pueda llamar a la API puede consultar las tarjetas. E
 - **Autenticación**. El servidor comprueba quién hace la petición mediante su usuario y contraseña.
 - **Autorización**. El servidor comprueba si ese usuario tiene permiso para acceder a la ruta.
 
-Añade esta dependencia dentro de `<dependencies>` en `pom.xml` y recarga el proyecto Maven:
+Si todavía no está incluida, añade esta dependencia dentro de `<dependencies>` en `pom.xml` y recarga el proyecto Maven:
 
 ```xml
 <dependency>
@@ -335,7 +335,7 @@ Vuelve a enviar el `POST` con las credenciales de `parent` para comprobar que de
 
 ## 8. Comprueba el comportamiento con pruebas automáticas
 
-Con `spring-boot-starter-test` en `pom.xml`, crea `CashCardApiTests.java` en `src/test/java/com/example/cashcard`. Spring inicia la aplicación en un puerto libre y envía peticiones HTTP, igual que hiciste desde la terminal.
+Comprueba que `pom.xml` incluye `spring-boot-starter-test` con ámbito `test`. Puedes copiar el `pom.xml` completo del último apartado si te falta alguna dependencia. Crea `CashCardApiTests.java` en `src/test/java/com/example/cashcard`. Spring inicia la aplicación en un puerto libre y envía peticiones HTTP, igual que hiciste desde la terminal.
 
 ```java
 package com.example.cashcard;
@@ -397,3 +397,59 @@ class CashCardApiTests {
 Ejecuta las pruebas desde el IDE o con `./mvnw test` (`.\mvnw.cmd test` en PowerShell).
 
 Crea otra tarjeta desde Bruno. Escribe la petición para consultarla por el identificador devuelto y otra para buscar las tarjetas de su titular. Antes de ejecutarlas, predice si cada respuesta tendrá un objeto JSON o un array.
+
+## 9. Archivo `pom.xml` completo
+
+Este es el `pom.xml` del proyecto terminado. Incluye Spring Web, Spring Security y `spring-boot-starter-test`. Este último incorpora JUnit y AssertJ y se usa al ejecutar las pruebas. Spring Boot gestiona las versiones de las dependencias.
+
+Si estás siguiendo los pasos desde cero, incorpora Spring Security en el apartado 6 para poder probar antes las rutas de lectura. Para ejecutar el proyecto terminado, sustituye el contenido de `pom.xml` por el de abajo y recarga Maven desde el IDE. La primera compilación descarga las dependencias.
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.5.7</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.example</groupId>
+    <artifactId>cashcard</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+    <name>cashcard</name>
+
+    <properties>
+        <java.version>17</java.version>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>
+```
