@@ -21,7 +21,61 @@ En la segunda petición, `1` forma parte de la ruta e identifica una tarjeta. En
 
 ## 2. Crea el proyecto y prueba el primer endpoint
 
-En [Spring Initializr](https://start.spring.io/), genera un proyecto **Maven** con **Java**, **Spring Boot 3.5.x**, **Java 17 o 21** y la dependencia **Spring Web**. Usa `com.example` como grupo y `cashcard` como nombre y artefacto. Abre el proyecto en tu IDE. Al final del tutorial tienes el `pom.xml` completo del proyecto terminado.
+En [Spring Initializr](https://start.spring.io/), genera un proyecto **Maven** con **Java**, **Spring Boot 3.5.x**, **Java 17 o 21** y la dependencia **Spring Web**. Usa `com.example` como grupo y `cashcard` como nombre y artefacto. Abre el proyecto en tu IDE.
+
+Sustituye el contenido de `pom.xml` por el siguiente y recarga Maven desde el IDE. `spring-boot-starter-test` incluye JUnit y AssertJ. Deja Spring Security comentado hasta el apartado 6 para poder probar primero las rutas de lectura. Maven descargará las dependencias en la primera compilación.
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.5.7</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.example</groupId>
+    <artifactId>cashcard</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+    <name>cashcard</name>
+
+    <properties>
+        <java.version>17</java.version>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <!--
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>
+```
 
 Crea `HelloController.java` en `src/main/java/com/example/cashcard`, junto a la clase principal que ha generado Spring Initializr. En los pasos siguientes, coloca los demás archivos Java de la aplicación en esa misma carpeta.
 
@@ -43,7 +97,7 @@ public class HelloController {
 
 `@RestController` indica que el valor devuelto por el método va en el cuerpo de la respuesta. `@GetMapping("/hello")` indica a Spring qué método debe ejecutar al recibir `GET /hello`.
 
-Ejecuta la clase principal del proyecto y abre `http://localhost:8080/hello`. También puedes hacer la petición desde la terminal. Si usas PowerShell y `curl` se resuelve como un alias, escribe `curl.exe` en los ejemplos.
+Ejecuta la clase principal del proyecto y abre `http://localhost:8080/hello`. También puedes enviar la petición con `curl`, una herramienta de línea de comandos. Con la aplicación en marcha, abre una terminal (por ejemplo, PowerShell o la del IDE) y ejecuta el comando de abajo. Si PowerShell interpreta `curl` como un alias, usa `curl.exe` en los ejemplos.
 
 ```bash
 curl -i http://localhost:8080/hello
@@ -54,6 +108,8 @@ La opción `-i` muestra el código de estado y las cabeceras junto al cuerpo. Bu
 ## 3. Representa una tarjeta en Java y en JSON
 
 Crea `CashCard.java`. Cada tarjeta tiene un identificador (`id`), un saldo en euros (`amount`) y el nombre de su titular (`ownerName`).
+
+Un `record` es una clase de Java para agrupar datos. Java genera el constructor y los métodos para leer los valores, como `id()` y `amount()`. Los valores de estos campos quedan fijados al crear la tarjeta.
 
 ```java
 package com.example.cashcard;
@@ -164,7 +220,7 @@ Hasta ahora cualquiera que pueda llamar a la API puede consultar las tarjetas. E
 - **Autenticación**. El servidor comprueba quién hace la petición mediante su usuario y contraseña.
 - **Autorización**. El servidor comprueba si ese usuario tiene permiso para acceder a la ruta.
 
-Si todavía no está incluida, añade esta dependencia dentro de `<dependencies>` en `pom.xml` y recarga el proyecto Maven:
+En `pom.xml`, quita las marcas de comentario `<!--` y `-->` que rodean el bloque de Spring Security. Guárdalo y recarga Maven desde el IDE. La dependencia debe quedar así:
 
 ```xml
 <dependency>
@@ -290,6 +346,8 @@ public ResponseEntity<CashCard> create(@RequestBody CreateCashCardRequest reques
 }
 ```
 
+`var` solo se usa con variables locales que reciben un valor al declararlas. Java deduce el tipo al compilar. Aquí `card` es de tipo `CashCard` y ese tipo se mantiene fijo. `var` evita repetir el tipo cuando es evidente. Si cuesta saber qué devuelve una llamada, escribir el tipo explícito facilita la lectura.
+
 `@RequestBody` convierte el JSON de la petición en un objeto Java. Si el nombre está vacío o el saldo falta, es negativo o no es un número finito, el método responde con `400 Bad Request`. Si la tarjeta se crea, la cabecera `Location` indica la ruta para consultarla y el cuerpo contiene la tarjeta completa. Las tarjetas añadidas se pierden al reiniciar la aplicación.
 
 ### Permite crear tarjetas al administrador
@@ -317,6 +375,8 @@ Spring aplica la primera regla que coincide, así que la regla específica del `
 
 ### Prueba el alta en Bruno
 
+Bruno es un programa como Postman que permite enviar peticiones HTTP y ver las respuestas. [Web oficial de Bruno](https://www.usebruno.com/)
+
 1. Reinicia la aplicación y crea una petición **POST** a `http://localhost:8080/cashcards`.
 2. En **Auth → Basic Auth**, introduce `admin` como usuario y `admin123` como contraseña.
 3. En **Body → JSON**, escribe:
@@ -335,7 +395,7 @@ Vuelve a enviar el `POST` con las credenciales de `parent` para comprobar que de
 
 ## 8. Comprueba el comportamiento con pruebas automáticas
 
-Comprueba que `pom.xml` incluye `spring-boot-starter-test` con ámbito `test`. Puedes copiar el `pom.xml` completo del último apartado si te falta alguna dependencia. Crea `CashCardApiTests.java` en `src/test/java/com/example/cashcard`. Spring inicia la aplicación en un puerto libre y envía peticiones HTTP, igual que hiciste desde la terminal.
+Comprueba que `pom.xml` incluye `spring-boot-starter-test` con ámbito `test`. El `pom.xml` del apartado 2 ya la incluye. Crea `CashCardApiTests.java` en `src/test/java/com/example/cashcard`. Spring inicia la aplicación en un puerto libre y envía peticiones HTTP, igual que hiciste desde la terminal.
 
 ```java
 package com.example.cashcard;
@@ -397,59 +457,3 @@ class CashCardApiTests {
 Ejecuta las pruebas desde el IDE o con `./mvnw test` (`.\mvnw.cmd test` en PowerShell).
 
 Crea otra tarjeta desde Bruno. Escribe la petición para consultarla por el identificador devuelto y otra para buscar las tarjetas de su titular. Antes de ejecutarlas, predice si cada respuesta tendrá un objeto JSON o un array.
-
-## 9. Archivo `pom.xml` completo
-
-Este es el `pom.xml` del proyecto terminado. Incluye Spring Web, Spring Security y `spring-boot-starter-test`. Este último incorpora JUnit y AssertJ y se usa al ejecutar las pruebas. Spring Boot gestiona las versiones de las dependencias.
-
-Si estás siguiendo los pasos desde cero, incorpora Spring Security en el apartado 6 para poder probar antes las rutas de lectura. Para ejecutar el proyecto terminado, sustituye el contenido de `pom.xml` por el de abajo y recarga Maven desde el IDE. La primera compilación descarga las dependencias.
-
-```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0"
-         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
-    <modelVersion>4.0.0</modelVersion>
-
-    <parent>
-        <groupId>org.springframework.boot</groupId>
-        <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.5.7</version>
-        <relativePath/>
-    </parent>
-
-    <groupId>com.example</groupId>
-    <artifactId>cashcard</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
-    <name>cashcard</name>
-
-    <properties>
-        <java.version>17</java.version>
-    </properties>
-
-    <dependencies>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-web</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-security</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-test</artifactId>
-            <scope>test</scope>
-        </dependency>
-    </dependencies>
-
-    <build>
-        <plugins>
-            <plugin>
-                <groupId>org.springframework.boot</groupId>
-                <artifactId>spring-boot-maven-plugin</artifactId>
-            </plugin>
-        </plugins>
-    </build>
-</project>
-```
